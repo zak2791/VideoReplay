@@ -1,0 +1,14 @@
+<RCC>
+    <qresource prefix="/">
+        <file>images/play_choice_disable.svg</file>
+        <file>images/play_choice_enable.svg</file>
+        <file>images/play_last_disable.svg</file>
+        <file>images/play_last_enable.svg</file>
+        <file>images/rec.svg</file>
+        <file>images/rec_blink.svg</file>
+        <file>images/rec_no_active.svg</file>
+        <file>images/vk.svg</file>
+        <file>images/vk_blue.svg</file>
+        <file>images/vk_gray_blue.svg</file>
+    </qresource>
+</RCC>
