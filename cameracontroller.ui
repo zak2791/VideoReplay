@@ -52,9 +52,9 @@
         </spacer>
        </item>
        <item>
-        <widget class="QPushButton" name="pushButton_2">
+        <widget class="QPushButton" name="btnRecord">
          <property name="text">
-          <string>PushButton</string>
+          <string>REC</string>
          </property>
         </widget>
        </item>

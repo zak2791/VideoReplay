@@ -28,55 +28,63 @@ static float g_gain = 4.0f;
 static int64_t c = 0;
 SwrContext* swr = NULL;
 SwsContext* sws = NULL;
-static int send_frame(AVCodecContext* enc, AVFrame* f,
-                      AVFormatContext* of,AVFormatContext* of_vk, AVStream* st, AVStream* st_vk) {
+int CameraWorker::send_frame(AVCodecContext* enc, AVFrame* f,
+                      AVFormatContext* of,AVFormatContext* of_vk, int index/*AVStream* st*/, AVStream* st_vk) {
     int ret = avcodec_send_frame(enc, f);
     if (ret < 0 && ret != AVERROR_EOF) return ret;
     AVPacket* pkt = av_packet_alloc();
-    AVPacket* copy_packet = nullptr;
+
     while (avcodec_receive_packet(enc, pkt) >= 0) {
-        av_packet_rescale_ts(pkt, enc->time_base, st->time_base);
-        pkt->stream_index = st->index;
-        copy_packet = av_packet_clone(pkt);
+        copy_packet = av_packet_alloc();
+        pkt->stream_index = index;//st->index;
+        av_packet_ref(copy_packet, pkt);
+
+        av_packet_rescale_ts(pkt, enc->time_base, st_vk->time_base);
 
 
-        qDebug() << "Packet size:" << pkt->size
-                 << "dts:" << pkt->dts
-                 << "pts:" << pkt->pts
-                 << "key_frame:" << pkt->flags;
+        //copy_packet = av_packet_clone(pkt);
 
 
-        qDebug()<<av_interleaved_write_frame(of, pkt);
+        // qDebug() << "Packet size:" << pkt->size
+        //          << "dts:" << pkt->dts
+        //          << "pts:" << pkt->pts
+        //          << "key_frame:" << pkt->flags;
 
-        av_packet_rescale_ts(copy_packet, enc->time_base, st_vk->time_base);
+        qDebug()<<av_interleaved_write_frame(of_vk, pkt);
 
-        qDebug() << "Packet copy_packet size:" << copy_packet->size
-                 << "copy_packet dts:" << copy_packet->dts
-                 << "copy_packet pts:" << copy_packet->pts
-                 << "copy_packet key_frame:" << copy_packet->flags;
 
-        qDebug()<<av_interleaved_write_frame(of_vk, copy_packet);
+        //av_packet_rescale_ts(copy_packet, enc->time_base, st->time_base);
 
-        av_packet_unref(pkt);
-        av_packet_unref(copy_packet);
+        // qDebug() << "Packet copy_packet size:" << copy_packet->size
+        //          << "copy_packet dts:" << copy_packet->dts
+        //          << "copy_packet pts:" << copy_packet->pts
+        //          << "copy_packet key_frame:" << copy_packet->flags<<copy_packet;
+
+        //qDebug()<<av_interleaved_write_frame(of_vk, copy_packet);
+
+        qDebug()<<"copy_packet->stream_index = "<<copy_packet->stream_index;
+        emit sigPacket(copy_packet);
+
+        //av_packet_unref(pkt);
+        //av_packet_unref(copy_packet);
     }
     av_packet_free(&pkt);
-    if(copy_packet)
-        av_packet_free(&copy_packet);
+    //if(copy_packet)
+    //    av_packet_free(&copy_packet);
 
     return 0;
 }
 
 CameraWorker::CameraWorker(QStringList cam, QString url){
     //av_log_set_level(AV_LOG_QUIET);
-    qDebug()<<"0";
+
     avdevice_register_all();
-    qDebug()<<"1";
+
     avformat_network_init();
-    qDebug()<<"2";
+
     isWorking = false;
     ifmt = av_find_input_format("dshow");
-    qDebug()<<"3";
+
     if (!ifmt) { fprintf(stderr, "dshow недоступен в этой сборке\n"); return; }
 
     device = QString("video=") + cam.at(0);
@@ -90,8 +98,12 @@ CameraWorker::CameraWorker(QStringList cam, QString url){
 
     qDebug()<<"device = "<<device;
 
-    url_stream = "rtmp://127.0.0.1:1935/test/stream";//"rtmp://ovsu.okcdn.ru/input/17481222728476_21137757112860_5qki4bzsra";
+    //copy_packet = av_packet_alloc();
+
+    url_stream = "rtmp://ovsu.okcdn.ru/input/17719585811228_21520991980060_laoi36emay";//"rtmp://127.0.0.1:1935/test/stream";//"rtmp://ovsu.okcdn.ru/input/17719585811228_21520991980060_laoi36emay";
     MAX_COUNT = 10;
+
+
 }
 
 QImage CameraWorker::avFrame2QImage(AVFrame *frame)
@@ -177,9 +189,9 @@ void CameraWorker::start()
         vdec->pkt_timebase.den = in->streams[vidx]->time_base.den;
         if (avcodec_open2(vdec, d, NULL) < 0) { fprintf(stderr, "vdec\n"); return; }
     }
-    qDebug()<<vdec->time_base.num<<vdec->time_base.den;
-    qDebug()<<"stream "<<vidx<<in->streams[vidx]->time_base.den<<in->streams[vidx]->time_base.num;
-    qDebug()<<"dec "<<vidx<<vdec->time_base.den<<vdec->time_base.num;
+    //qDebug()<<vdec->time_base.num<<vdec->time_base.den;
+    //qDebug()<<"stream "<<vidx<<in->streams[vidx]->time_base.den<<in->streams[vidx]->time_base.num;
+    //qDebug()<<"dec "<<vidx<<vdec->time_base.den<<vdec->time_base.num;
 
     AVCodecContext* adec = NULL;
     if (aidx >= 0) {
@@ -247,7 +259,7 @@ void CameraWorker::start()
         venc->bit_rate  = 6000000;           // 6 Мбит/с — хороший баланс для 1080p30
         venc->max_b_frames = 0;
         venc->gop_size = 30;
-        //venc->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+        venc->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
 
         if(url_stream != ""){
             venc_stream = avcodec_alloc_context3(vc);
@@ -306,10 +318,11 @@ void CameraWorker::start()
             }
         }
 
-        vst = avformat_new_stream(out, NULL);
-        avcodec_parameters_from_context(vst->codecpar, venc);
-        vst->time_base = venc->time_base;
-        vst->avg_frame_rate = venc->framerate;
+        emit sigVEncoder(venc);
+        //vst = avformat_new_stream(out, NULL);
+        //avcodec_parameters_from_context(vst->codecpar, venc);
+        //vst->time_base = venc->time_base;
+        //vst->avg_frame_rate = venc->framerate;
 
         if(url_stream != ""){
             vk_stream = avformat_new_stream(context_stream, NULL);
@@ -335,6 +348,8 @@ void CameraWorker::start()
         enc->time_base = AVRational{1, enc->sample_rate};
         if (avcodec_open2(enc, ec, NULL) < 0) { fprintf(stderr, "aenc\n"); return; }
 
+        emit sigAEncoder(enc);
+
         ost = avformat_new_stream(out, NULL);
         avcodec_parameters_from_context(ost->codecpar, enc);
         ost->time_base = enc->time_base;
@@ -355,10 +370,10 @@ void CameraWorker::start()
 
 
 
-    if (!(out->oformat->flags & AVFMT_NOFILE))
-        if (avio_open(&out->pb, outfn, AVIO_FLAG_WRITE) < 0) { fprintf(stderr, "avio_open\n"); return; }
-    av_dump_format(out, -1, outfn, 1);
-    if (avformat_write_header(out, NULL) < 0) { fprintf(stderr, "header\n"); return; }
+    // if (!(out->oformat->flags & AVFMT_NOFILE))
+    //     if (avio_open(&out->pb, outfn, AVIO_FLAG_WRITE) < 0) { fprintf(stderr, "avio_open\n"); return; }
+    // av_dump_format(out, -1, outfn, 1);
+    // if (avformat_write_header(out, NULL) < 0) { fprintf(stderr, "header\n"); return; }
 
     if(url_stream != ""){
     if (!(context_stream->oformat->flags & AVFMT_NOFILE))
@@ -431,7 +446,7 @@ void CameraWorker::start()
         ofr->pts = a_next_pts;
         qDebug()<<"ofr->pts = "<<ofr->pts;
         a_next_pts += ofr->nb_samples;
-        send_frame(enc, ofr, out, context_stream, ost, vk_a_stream);
+        send_frame(enc, ofr, out, context_stream, 1/*ost*/, vk_a_stream);
     };
 
     while (isWorking) {
@@ -502,23 +517,23 @@ void CameraWorker::start()
                     av_frame_get_buffer(vfr, 0);
 
 
-                    qDebug()<<"-3vfr->width = "<<vfr->width;
+                    //qDebug()<<"-3vfr->width = "<<vfr->width;
 
                     sws = sws_getContext(frame->width, frame->height,
                                          (AVPixelFormat)frame->format,
                                          vfr->width, vfr->height, venc->pix_fmt,
                                          SWS_BILINEAR, NULL, NULL, NULL);
-                    qDebug()<<"??? "<<vdec->pkt_timebase.num<<vdec->pkt_timebase.den<<pkt->time_base.den<<pkt->time_base.num;
-                    qDebug()<<"-2vfr->width = "<<vfr->width;
+                    //qDebug()<<"??? "<<vdec->pkt_timebase.num<<vdec->pkt_timebase.den<<pkt->time_base.den<<pkt->time_base.num;
+                    //qDebug()<<"-2vfr->width = "<<vfr->width;
                 }
 
-                qDebug()<<"-1vfr->width = "<<vfr->width<<frame->width;
+                //qDebug()<<"-1vfr->width = "<<vfr->width<<frame->width;
 
                 sws_scale(sws, frame->data, frame->linesize, 0, frame->height,
                           vfr->data, vfr->linesize);
                 if(filter.getStatus() == NOT_INIT){
                     filter.init(vdec, venc, (AVPixelFormat)vfr->format, false);
-                    qDebug()<<"filter????????????????????????????";
+                    //qDebug()<<"filter????????????????????????????";
                 }
 
                 if(url_stream != ""){
@@ -542,14 +557,14 @@ void CameraWorker::start()
                     if(filter.encode_frame(vfr) == 0){
                         if(filter_stream.getStatus() == INIT){
                             if(filter_stream.encode_frame(filter.getFrame()) == 0){
-                                send_frame(venc, filter_stream.getFrame(), out, context_stream, vst, vk_stream);
+                                send_frame(venc, filter_stream.getFrame(), out, context_stream, 0/*vst*/, vk_stream);
                                 if(count > MAX_COUNT)
                                     emit sigImage(avFrame2QImage(filter_stream.getFrame()));
                                 av_frame_unref(filter_stream.getFrame());
                             }
                         }
                         else{
-                            //send_frame(venc, filter.getFrame(), out, context_stream, vst, vk_stream);
+                            send_frame(venc, filter.getFrame(), out, context_stream, 0/*vst*/, vk_stream);
                             if(count > MAX_COUNT)
                                 emit sigImage(avFrame2QImage(filter.getFrame()));
                         }
@@ -557,10 +572,10 @@ void CameraWorker::start()
                     }
                 }
                 else{
-                    qDebug()<<"1vfr->width = "<<vfr->width;
+                    //qDebug()<<"1vfr->width = "<<vfr->width;
                     if(count > MAX_COUNT)
                         emit sigImage(avFrame2QImage(vfr));
-                    send_frame(venc, vfr, out, context_stream, vst, vk_stream);
+                    send_frame(venc, vfr, out, context_stream, 0/*vst*/, vk_stream);
                     //av_frame_unref(filter_ctx->filtered_frame);
                 }
                 if(count > MAX_COUNT)
@@ -591,15 +606,15 @@ void CameraWorker::start()
                 push_audio();
             }
             //send_frame(enc, NULL, out, ost);
-            send_frame(enc, NULL, out, context_stream, ost, vk_a_stream);
+            send_frame(enc, NULL, out, context_stream, 1/*ost*/, vk_a_stream);
         }
     }
     if (vidx >= 0)
         //send_frame(venc, NULL, out, vst);  // сброс x264
-        send_frame(venc, NULL, out, context_stream, vst, vk_stream);
+        send_frame(venc, NULL, out, context_stream, 0/*vst*/, vk_stream);
 
-    av_write_trailer(out);
-    if (!(out->oformat->flags & AVFMT_NOFILE)) avio_closep(&out->pb);
+    //av_write_trailer(out);
+    //if (!(out->oformat->flags & AVFMT_NOFILE)) avio_closep(&out->pb);
 
     av_write_trailer(context_stream);
     if (!(context_stream->oformat->flags & AVFMT_NOFILE)) avio_closep(&context_stream->pb);
@@ -610,6 +625,6 @@ void CameraWorker::start()
     avcodec_free_context(&venc); avcodec_free_context(&vdec);
     avcodec_free_context(&venc_stream);
     avcodec_free_context(&enc); avcodec_free_context(&adec);
-    avformat_close_input(&in); avformat_free_context(out);
+    avformat_close_input(&in); //avformat_free_context(out);
     emit sigStop();
 }

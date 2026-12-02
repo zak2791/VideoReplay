@@ -65,8 +65,10 @@ void Camera::startStop(QStringList cam)
             connect(worker, &CameraWorker::sigImage, this, &Camera::drawFrame);
             worker->moveToThread(workerThread);
             connect(workerThread, &QThread::started, worker, &CameraWorker::start);
-            //connect(btn, &QPushButton::clicked, this, &Camera::startStop);
+            connect(worker, &CameraWorker::sigPacket, this, &Camera::sigPacket);
             connect(worker, &CameraWorker::sigStop, workerThread, &QThread::quit);
+            connect(worker, &CameraWorker::sigVEncoder, this, &Camera::setVEncoder);
+            connect(worker, &CameraWorker::sigAEncoder, this, &Camera::setAEncoder);
             workerThread->start();
         }
     }

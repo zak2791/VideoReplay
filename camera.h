@@ -5,6 +5,10 @@
 #include "qpushbutton.h"
 #include <QOpenGLWidget>
 
+extern "C" {
+#include <libavcodec/avcodec.h>
+}
+
 class Camera : public QOpenGLWidget
 {
     Q_OBJECT
@@ -17,6 +21,11 @@ public:
 public slots:
     void drawFrame(QImage);
     void startStop(QStringList);
+    void setAEncoder(AVCodecContext* ctx){a_context = ctx;}
+    void setVEncoder(AVCodecContext* ctx){v_context = ctx;}
+
+    AVCodecContext* getVEncoder(void){return v_context;}
+    AVCodecContext* getAEncoder(void){return a_context;}
 
 private:
     QImage image;
@@ -24,12 +33,17 @@ private:
     QThread* workerThread;
     QPushButton* btn;
     QString urlStream;
+    AVCodecContext* v_context;
+    AVCodecContext* a_context;
 
 private slots:
 
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+
+signals:
+    void sigPacket(AVPacket*);
 
 };
 

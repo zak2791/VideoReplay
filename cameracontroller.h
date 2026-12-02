@@ -3,6 +3,7 @@
 
 #include <QWidget>
 #include "camera.h"
+#include "recordworker.h"
 #include "videoreplaysettings.h"
 
 namespace Ui {
@@ -26,10 +27,19 @@ private:
     Camera* camera2;
     Camera* camera3;
 
+
+
+    RecordWorker rWorker;
+
+    bool isRecording = false;
+
     void resizeEvent(QResizeEvent *event) override;
 
 private slots:
     void startCameras(bool);
+
+signals:
+    void sigPacket(AVPacket*);
 
 };
 

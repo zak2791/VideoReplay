@@ -27,22 +27,30 @@ class RecordWorker : public QObject
 {
     Q_OBJECT
 public:
-    RecordWorker(QString,   //file
-                 // QMap<int, QList<int>>,      //number of video tracks
-                 // QList<packet*> p,
-                 QObject *parent = nullptr);
+    RecordWorker(QObject *parent = nullptr);
 
     ~RecordWorker();
 
     QString url;
 
 public slots:
-    void start(void);
+    void start(QString, AVCodecContext*, AVCodecContext*);
+    void stop(void);
     //void setAvailableCams();
-    void packetHandler(AVPacket*, int);
+    void packetHandler(AVPacket*);
 
 private:
+    AVStream* vStream;
+    AVStream* aStream;
     AVFormatContext* outputContext;
+    AVCodecContext* encoder_context;
+    AVCodecContext* a_context;
+    int start_a_pts;
+    int start_v_pts;
+    // void setEncoderContext(AVFormatContext* ctx){
+    //     outputContext = ctx;
+    //     start();
+    // }
     // QMap<int, QList<int>> params;
     // QMap<int, int> tracks;
     int addNewVideoStream(AVFormatContext *context, int);//QList<int>, int);
@@ -57,6 +65,7 @@ private:
     //      //1 - не ключевые кадры после первого,
     //      //2 - первый ключевой и последующие
     //      > firstKeyFrames;
+    bool isRecord = false;
 
 signals:
     void started(void);

@@ -1,6 +1,7 @@
 #include "cameracontroller.h"
 #include "ui_cameracontroller.h"
 
+
 CameraController::CameraController(QWidget *parent)
     : QWidget(parent)
     , ui(new Ui::CameraController)
@@ -10,6 +11,25 @@ CameraController::CameraController(QWidget *parent)
     camera1 = ui->Camera1;
     camera2 = ui->Camera2;
     camera3 = ui->Camera3;
+
+    //RecordWorker* rWorker = new RecordWorker("");
+    //QThread recThread = QThread(this);
+    connect(camera1, &Camera::sigPacket, &rWorker, &RecordWorker::packetHandler);
+
+    connect(ui->btnRecord, &QPushButton::clicked, this, [this](){
+        if(isRecording){
+            rWorker.stop();
+            isRecording = false;
+        }
+        else{
+            rWorker.start("out.mp4", camera1->getVEncoder(), camera1->getAEncoder());
+            isRecording = true;
+        }
+
+    });
+
+    //rWorker->moveToThread(&recThread);
+    //recThread.start();
 
     connect(ui->btnSettings, &QPushButton::clicked, &settings, &VideoReplaySettings::show);
 

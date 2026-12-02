@@ -68,6 +68,9 @@ private:
     AVCodecContext* vdec = NULL;
     Filter filter;
     Filter filter_stream;
+    AVPacket* copy_packet;
+    int send_frame(AVCodecContext*, AVFrame* f,
+                    AVFormatContext*,AVFormatContext*, int/*AVStream**/, AVStream*);
 
     //int filter_encode_write_frame(AVFrame *frame);
     //int init_filter(FilteringContext *fctx, AVCodecContext *dec_ctx, AVCodecContext *enc_ctx, AVPixelFormat fmt, const char *filter_spec);
@@ -75,6 +78,9 @@ private:
 signals:
     void sigImage(QImage);
     void sigStop(void);
+    void sigPacket(AVPacket*);
+    void sigVEncoder(AVCodecContext*);
+    void sigAEncoder(AVCodecContext*);
 
 };
 
