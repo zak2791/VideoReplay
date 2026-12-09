@@ -31,15 +31,6 @@ extern "C" {
 #include <stdbool.h>
 }
 
-// typedef struct FilteringContext {
-//     AVFilterContext *buffersink_ctx;
-//     AVFilterContext *buffersrc_ctx;
-//     AVFilterGraph *filter_graph;
-
-//     AVPacket *enc_pkt;
-//     AVFrame *filtered_frame;
-// } FilteringContext;
-
 class CameraWorker  : public QObject
 {
     Q_OBJECT
@@ -65,12 +56,18 @@ private:
     AVHWDeviceType hwType;
     //bool enabledFilter = false;
     AVCodecContext* venc = NULL;
+    AVCodecContext* venc_stream = NULL;
     AVCodecContext* vdec = NULL;
     Filter filter;
     Filter filter_stream;
     AVPacket* copy_packet;
-    int send_frame(AVCodecContext*, AVFrame* f,
-                    AVFormatContext*,AVFormatContext*, int/*AVStream**/, AVStream*);
+    int send_frame(AVCodecContext*,
+                   AVFrame* f,
+                   AVFormatContext*,
+                   AVFormatContext*,
+                   int/*AVStream**/, AVStream*);
+
+    bool createEncoder(QString);
 
     //int filter_encode_write_frame(AVFrame *frame);
     //int init_filter(FilteringContext *fctx, AVCodecContext *dec_ctx, AVCodecContext *enc_ctx, AVPixelFormat fmt, const char *filter_spec);
