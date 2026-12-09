@@ -16,7 +16,7 @@ RecordWorker::RecordWorker(/*QMap<int, QList<int>> cams, QList<packet *> p,*/ QO
 RecordWorker::~RecordWorker(){
     emit stopped();
     //qDebug()<<"av_write_trailer = "<<av_write_trailer(outputContext);
-    avformat_free_context(outputContext);
+    //avformat_free_context(outputContext);
 
 }
 

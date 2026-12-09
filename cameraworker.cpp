@@ -29,7 +29,7 @@ static int64_t c = 0;
 SwrContext* swr = NULL;
 SwsContext* sws = NULL;
 int CameraWorker::send_frame(AVCodecContext* enc, AVFrame* f,
-                      AVFormatContext* of,AVFormatContext* of_vk, int index/*AVStream* st*/, AVStream* st_vk) {
+                             AVFormatContext* of,AVFormatContext* of_vk, int index/*AVStream* st*/, AVStream* st_vk) {
     int ret = avcodec_send_frame(enc, f);
     if (ret < 0 && ret != AVERROR_EOF) return ret;
     AVPacket* pkt = av_packet_alloc();
@@ -75,6 +75,106 @@ int CameraWorker::send_frame(AVCodecContext* enc, AVFrame* f,
     return 0;
 }
 
+bool CameraWorker::createEncoder(QString sEncoder)
+{
+    AVHWDeviceType hw_type = AV_HWDEVICE_TYPE_NONE;
+
+    const AVCodec* vc = avcodec_find_encoder_by_name(sEncoder.toStdString().c_str());
+
+
+    if(vc){
+        if(sEncoder == "h264_nvenc"){
+            hw_type = AV_HWDEVICE_TYPE_CUDA;
+        }
+        else if(sEncoder == "h264_qsv"){
+            hw_type = AV_HWDEVICE_TYPE_QSV;
+        }
+        else if(sEncoder == "h264_amf"){
+            hw_type = AV_HWDEVICE_TYPE_AMF;
+        }
+        else if(sEncoder == "libx264"){
+            hw_type = AV_HWDEVICE_TYPE_NONE;
+        }
+    }
+    else if(sEncoder == "libx264"){
+        vc = avcodec_find_encoder(AV_CODEC_ID_H264);
+        if(!vc)
+            return false;
+        else{
+            hw_type = AV_HWDEVICE_TYPE_NONE;
+        }
+    }
+    else{
+        return false;
+    }
+
+    venc = avcodec_alloc_context3(vc);
+    venc->width   = vdec->width;
+    venc->height  = vdec->height;
+    venc->time_base = AVRational{1, 90000};
+    venc->framerate = AVRational{fps.toInt(), 1};
+    venc->bit_rate  = 6000000;           // 6 Мбит/с — хороший баланс для 1080p30
+    venc->max_b_frames = 0;
+    venc->gop_size = 30;
+    venc->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+
+    if(url_stream != ""){
+        venc_stream = avcodec_alloc_context3(vc);
+        venc_stream->width   = vdec->width;
+        venc_stream->height  = vdec->height;
+        venc_stream->time_base = AVRational{1, 90000};
+        venc_stream->framerate = AVRational{fps.toInt(), 1};
+        venc_stream->bit_rate  = 6000000;           // 6 Мбит/с — хороший баланс для 1080p30
+        venc_stream->max_b_frames = 0;
+        venc_stream->gop_size = 30;
+        venc_stream->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+    }
+
+    AVBufferRef* hwdev = NULL;
+
+    if (hw_type != AV_HWDEVICE_TYPE_NONE) {
+        int hr = av_hwdevice_ctx_create(&hwdev, hw_type, NULL, NULL, 0);
+        if (hr < 0) {
+            avcodec_free_context(&venc);
+            if(url_stream != "")
+                avcodec_free_context(&venc_stream);
+            return false;
+        }
+        venc->hw_device_ctx = av_buffer_ref(hwdev);
+        if(url_stream != "")
+            venc_stream->hw_device_ctx = av_buffer_ref(hwdev);
+
+        // Для аппаратных энкодеров нужен NV12 — sws сам подстроится
+        venc->pix_fmt = AV_PIX_FMT_NV12;
+        if(url_stream != "")
+            venc_stream->pix_fmt = AV_PIX_FMT_NV12;
+    } else {
+        venc->pix_fmt = AV_PIX_FMT_YUV420P;
+        if(url_stream != "")
+            venc_stream->pix_fmt = AV_PIX_FMT_YUV420P;
+
+    }
+
+    if (avcodec_open2(venc, vc, NULL) < 0) {
+        fprintf(stderr, "venc open failed\n");
+        avcodec_free_context(&venc);
+        if(url_stream != "")
+            avcodec_free_context(&venc_stream);
+        return false;
+    }
+
+    if(url_stream != ""){
+        if (avcodec_open2(venc_stream, vc, NULL) < 0) {
+            fprintf(stderr, "venc open failed\n");
+            avcodec_free_context(&venc);
+            avcodec_free_context(&venc_stream);
+            return false;
+        }
+    }
+
+    return true;
+}
+
 CameraWorker::CameraWorker(QStringList cam, QString url){
     //av_log_set_level(AV_LOG_QUIET);
 
@@ -100,7 +200,7 @@ CameraWorker::CameraWorker(QStringList cam, QString url){
 
     //copy_packet = av_packet_alloc();
 
-    url_stream = "rtmp://ovsu.okcdn.ru/input/17719585811228_21520991980060_laoi36emay";//"rtmp://127.0.0.1:1935/test/stream";//"rtmp://ovsu.okcdn.ru/input/17719585811228_21520991980060_laoi36emay";
+    url_stream = "rtmp://127.0.0.1:1935/test/stream";//"rtmp://127.0.0.1:1935/test/stream";//"rtmp://ovsu.okcdn.ru/input/17719585811228_21520991980060_laoi36emay";
     MAX_COUNT = 10;
 
 
@@ -164,8 +264,6 @@ void CameraWorker::start()
     const char* outfn = "out.mp4";//"rtmp://ovsu.okcdn.ru/input/17481222728476_21137757112860_5qki4bzsra";//"out.mp4";
     //const char* outst = url_stream.toStdString().c_str();
 
-    const char* vsize = "1920x1080";
-    const char* fps_s = "30";
     int64_t av_offset_ms = 500; // компенсация задержки аудио
 
     if(!openCamera()){
@@ -210,114 +308,22 @@ void CameraWorker::start()
         if (avformat_alloc_output_context2(&context_stream, NULL, "flv", url_stream.toStdString().c_str()) < 0) return;
 
     /*---- видеокодер: libx264, фолбэк на MJPEG ----*/
-    AVCodecContext* venc = NULL;
-    AVCodecContext* venc_stream = NULL;
+    //AVCodecContext* venc = NULL;
+    //AVCodecContext* venc_stream = NULL;
     AVStream* vst = NULL;
     AVStream* vk_stream = NULL;
-    if (vidx >= 0) {
-        const char* hw_name = NULL;
-        AVHWDeviceType hw_type = AV_HWDEVICE_TYPE_NONE;
 
-        // 1. Пробуем NVENC (NVIDIA) — лучший выбор для Windows
-        const AVCodec* vc = avcodec_find_encoder_by_name("h264_nvenc");
-        if (vc) {
-            hw_name = "h264_nvenc";
-            hw_type = AV_HWDEVICE_TYPE_CUDA;
-        } else {
-            // 2. Пробуем QSV (Intel)
-            vc = avcodec_find_encoder_by_name("h264_qsv");
-            if (vc) {
-                hw_name = "h264_qsv";
-                hw_type = AV_HWDEVICE_TYPE_QSV;
-            }else{
-                vc = avcodec_find_encoder_by_name("h264_amf");
-                if(vc){
-                    hw_name = "h264_amf";
-                    hw_type = AV_HWDEVICE_TYPE_AMF;
+    if (vidx >= 0) {
+        if(!createEncoder("h264_nvenc")){
+            if(!createEncoder("h264_qsv")){
+                if(!createEncoder("h264_amf")){
+                    if(!createEncoder("libx264")){
+                        qDebug()<<"err encoder";
+                        return;
+                    }
                 }
             }
         }
-
-        //vc = NULL;
-
-        // 3. Если нет аппаратных — софтверный libx264
-        if (!vc) {
-            vc = avcodec_find_encoder_by_name("libx264");
-            hw_name = "libx264 (software)";
-        }
-        if (!vc) { fprintf(stderr, "нет H.264 кодера в сборке\n"); return; }
-
-        fprintf(stderr, "H.264 encoder: %s\n", hw_name);
-
-        int fps = atoi(fps_s);
-
-        venc = avcodec_alloc_context3(vc);
-        venc->width   = vdec->width;
-        venc->height  = vdec->height;
-        venc->time_base = AVRational{1, 90000};
-        venc->framerate = AVRational{fps, 1};
-        venc->bit_rate  = 6000000;           // 6 Мбит/с — хороший баланс для 1080p30
-        venc->max_b_frames = 0;
-        venc->gop_size = 30;
-        venc->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
-
-        if(url_stream != ""){
-            venc_stream = avcodec_alloc_context3(vc);
-            venc_stream->width   = vdec->width;
-            venc_stream->height  = vdec->height;
-            venc_stream->time_base = AVRational{1, 90000};
-            venc_stream->framerate = AVRational{fps, 1};
-            venc_stream->bit_rate  = 6000000;           // 6 Мбит/с — хороший баланс для 1080p30
-            venc_stream->max_b_frames = 0;
-            venc_stream->gop_size = 30;
-            venc_stream->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
-        }
-
-        AVBufferRef* hwdev = NULL;
-
-        //hw_type = AV_HWDEVICE_TYPE_NONE;
-
-        if (hw_type != AV_HWDEVICE_TYPE_NONE) {
-            int hr = av_hwdevice_ctx_create(&hwdev, hw_type, NULL, NULL, 0);
-            if (hr < 0) {
-                fprintf(stderr, "%s недоступен (%s), откат на софт\n",
-                        hw_name, e(hr));
-                // Откат: снова ищем софтверный
-                vc = avcodec_find_encoder_by_name("libx264");
-                if (!vc) vc = avcodec_find_encoder(AV_CODEC_ID_H264);
-                if (!vc) { fprintf(stderr, "нет софтверного H.264\n"); return; }
-                venc->pix_fmt = AV_PIX_FMT_YUV420P;
-                if(url_stream != "")
-                    venc_stream->pix_fmt = AV_PIX_FMT_YUV420P;
-                goto reopen_soft;
-            }
-            venc->hw_device_ctx = av_buffer_ref(hwdev);
-            if(url_stream != "")
-                venc_stream->hw_device_ctx = av_buffer_ref(hwdev);
-
-            // Для аппаратных энкодеров нужен NV12 — sws сам подстроится
-            venc->pix_fmt = AV_PIX_FMT_NV12;
-            if(url_stream != "")
-                venc_stream->pix_fmt = AV_PIX_FMT_NV12;
-        } else {
-            venc->pix_fmt = AV_PIX_FMT_YUV420P;
-            if(url_stream != "")
-                venc_stream->pix_fmt = AV_PIX_FMT_YUV420P;
-        }
-
-    reopen_soft:
-        if (avcodec_open2(venc, vc, NULL) < 0) {
-            fprintf(stderr, "venc open failed\n");
-            return;
-        }
-
-        if(url_stream != ""){
-            if (avcodec_open2(venc_stream, vc, NULL) < 0) {
-                fprintf(stderr, "venc open failed\n");
-                return;
-            }
-        }
-
         emit sigVEncoder(venc);
         //vst = avformat_new_stream(out, NULL);
         //avcodec_parameters_from_context(vst->codecpar, venc);
@@ -376,11 +382,11 @@ void CameraWorker::start()
     // if (avformat_write_header(out, NULL) < 0) { fprintf(stderr, "header\n"); return; }
 
     if(url_stream != ""){
-    if (!(context_stream->oformat->flags & AVFMT_NOFILE))
-        if (avio_open(&context_stream->pb, url_stream.toStdString().c_str(), AVIO_FLAG_WRITE) < 0) {
-            fprintf(stderr, "avio_open context_stream \n");
-            return;
-        }
+        if (!(context_stream->oformat->flags & AVFMT_NOFILE))
+            if (avio_open(&context_stream->pb, url_stream.toStdString().c_str(), AVIO_FLAG_WRITE) < 0) {
+                fprintf(stderr, "avio_open context_stream \n");
+                return;
+            }
     }
     if(url_stream != ""){
         av_dump_format(context_stream, -1, url_stream.toStdString().c_str(), 1);
