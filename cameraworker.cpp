@@ -100,7 +100,7 @@ CameraWorker::CameraWorker(QStringList cam, QString url){
 
     //copy_packet = av_packet_alloc();
 
-    url_stream = "rtmp://ovsu.okcdn.ru/input/17719585811228_21520991980060_laoi36emay";//"rtmp://127.0.0.1:1935/test/stream";//"rtmp://ovsu.okcdn.ru/input/17719585811228_21520991980060_laoi36emay";
+    url_stream = "rtmp://127.0.0.1:1935/test/stream";//"rtmp://127.0.0.1:1935/test/stream";//"rtmp://ovsu.okcdn.ru/input/17719585811228_21520991980060_laoi36emay";
     MAX_COUNT = 10;
 
 

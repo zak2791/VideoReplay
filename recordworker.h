@@ -34,7 +34,7 @@ public:
     QString url;
 
 public slots:
-    void start(QString, AVCodecContext*, AVCodecContext*);
+    void start(QString, QList<AVCodecContext*>);
     void stop(void);
     //void setAvailableCams();
     void packetHandler(AVPacket*);
@@ -47,24 +47,11 @@ private:
     AVCodecContext* a_context;
     int start_a_pts;
     int start_v_pts;
-    // void setEncoderContext(AVFormatContext* ctx){
-    //     outputContext = ctx;
-    //     start();
-    // }
-    // QMap<int, QList<int>> params;
-    // QMap<int, int> tracks;
+
     int addNewVideoStream(AVFormatContext *context, int);//QList<int>, int);
     int addNewAudioStream(AVFormatContext *context);
     qlonglong startPtsVideo1 = -1;
-    // qlonglong startPtsVideo2 = -1;
-    // qlonglong startPtsVideo3 = -1;
-    // qlonglong startPtsAudio = -1;
-    //QList<packet*> firstPackets;
-    // QMap<int,                   //track
-    //      int                    //0 - первый кадр,
-    //      //1 - не ключевые кадры после первого,
-    //      //2 - первый ключевой и последующие
-    //      > firstKeyFrames;
+
     bool isRecord = false;
 
 signals:

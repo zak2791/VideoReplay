@@ -16,16 +16,16 @@ RecordWorker::RecordWorker(/*QMap<int, QList<int>> cams, QList<packet *> p,*/ QO
 RecordWorker::~RecordWorker(){
     emit stopped();
     //qDebug()<<"av_write_trailer = "<<av_write_trailer(outputContext);
-    avformat_free_context(outputContext);
+    //avformat_free_context(outputContext);
 
 }
 
 
 
-void RecordWorker::start(QString out, AVCodecContext* v_context, AVCodecContext* a_context){
+void RecordWorker::start(QString out, QList<AVCodecContext*> list_context){
     qDebug()<<out<<encoder_context;
-    this->encoder_context = v_context;
-    this->a_context = a_context;
+    encoder_context = list_context.at(0);
+    a_context = list_context.at(1);
     const char* outfn = out.toStdString().c_str();
 
     outputContext = NULL;

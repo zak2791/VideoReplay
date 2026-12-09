@@ -22,7 +22,7 @@ CameraController::CameraController(QWidget *parent)
             isRecording = false;
         }
         else{
-            rWorker.start("out.mp4", camera1->getVEncoder(), camera1->getAEncoder());
+            rWorker.start("out.mp4", {camera1->getVEncoder(), camera1->getAEncoder()});
             isRecording = true;
         }
 
