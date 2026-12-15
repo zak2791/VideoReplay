@@ -3,12 +3,14 @@
 #include <QPainter>
 #include <QThread>
 
-Camera::Camera(QWidget *parent)
-    : QOpenGLWidget(parent)
+Camera::Camera(QWidget *parent):QOpenGLWidget(parent)
 {
 
     workerThread = new QThread(this);
     worker = NULL;
+
+    v_context = NULL;
+    a_context = NULL;
 
     btn = new QPushButton("start", this);
 
@@ -58,10 +60,10 @@ void Camera::drawFrame(QImage img)
 
 void Camera::startStop(QStringList cam)
 {
-    qDebug()<<"startStop = "<<objectName();
+    qDebug()<<"startStop = "<<objectName()<<cam<<urlStream;
     if(!workerThread->isRunning()){
         if(cam.length() == 4 && cam.at(0) != ""){
-            worker = new CameraWorker(cam, urlStream);
+            worker = new CameraWorker(cam, urlStream, vtrack_number);
             connect(worker, &CameraWorker::sigImage, this, &Camera::drawFrame);
             worker->moveToThread(workerThread);
             connect(workerThread, &QThread::started, worker, &CameraWorker::start);
@@ -76,6 +78,8 @@ void Camera::startStop(QStringList cam)
         worker->stop();
         worker->deleteLater();
         worker = NULL;
+        v_context = NULL;
+        a_context = NULL;
     }
 }
 

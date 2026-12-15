@@ -34,6 +34,8 @@ VideoReplaySettings::VideoReplaySettings(QWidget *parent)
         cameraSelection(3, index);
     });
 
+
+
     connect(cbWebParam1, &QComboBox::activated, this, [this](int index){
         settings->beginGroup("webcam");
         settings->setValue("param1", index);
@@ -83,6 +85,56 @@ VideoReplaySettings::VideoReplaySettings(QWidget *parent)
 
     settings = new QSettings("settings.ini", QSettings::IniFormat, this);
 
+    settings->beginGroup("stream");
+    sUrl1 = settings->value("stream_url", "").toString();
+    ui->leUrl->setText(sUrl1);
+    sUrl2 = settings->value("stream_key", "").toString();
+    ui->leKey->setText(sUrl2);
+    sUrl = sUrl1 + "/" + sUrl2;
+    sVkCamera = settings->value("stream_camera", "").toString();
+    if(sVkCamera == "1") ui->rbVK1->toggle();
+    else if(sVkCamera == "2") ui->rbVK2->toggle();
+    else if(sVkCamera == "3") ui->rbVK3->toggle();
+    else ui->rbNoVK->toggle();
+    settings->endGroup();
+
+    connect(ui->rbVK1, &QRadioButton::clicked, this, [this](){
+        sVkCamera = "1";
+        settings->beginGroup("stream");
+        settings->setValue("stream_camera", "1");
+        settings->endGroup();
+    });
+    connect(ui->rbVK2, &QRadioButton::clicked, this, [this](){
+        sVkCamera = "2";
+        settings->beginGroup("stream");
+        settings->setValue("stream_camera", "2");
+        settings->endGroup();
+    });
+    connect(ui->rbVK3, &QRadioButton::clicked, this, [this](){
+        sVkCamera = "3";
+        settings->beginGroup("stream");
+        settings->setValue("stream_camera", "3");
+        settings->endGroup();
+    });
+    connect(ui->rbNoVK, &QRadioButton::clicked, this, [this](){
+        sVkCamera = "0";
+        settings->beginGroup("stream");
+        settings->setValue("stream_camera", "0");
+        settings->endGroup();
+    });
+
+    connect(ui->leUrl, &QLineEdit::textEdited, this, [this](QString text){
+        sUrl = text + "/" + ui->leKey->text();
+        sUrl1 = text;
+    });
+
+    connect(ui->leKey, &QLineEdit::textEdited, this, [this](QString text){
+        sUrl = ui->leUrl->text() + "/" + text;
+        sUrl2 = text;
+    });
+
+
+
     findWebCameras();
 }
 
@@ -97,21 +149,25 @@ QList<QStringList> VideoReplaySettings::getCameras()
     QStringList sList1;
     QStringList sList2;
     QStringList sList3;
+    QStringList sStream;
 
     sList1<<sWebCam1<<sRes1<<sFps1;
     sList2<<sWebCam2<<sRes2<<sFps2;
     sList3<<sWebCam3<<sRes3<<sFps3;
+    sStream<<sVkCamera<<sUrl;
 
     QList<QStringList> list;
     QStringList sListSound;
     sListSound<<cbSound->currentData(Qt::UserRole).toString();
     qDebug()<<"sListSound = "<<sListSound<<cbSound->currentData(Qt::UserRole).toString()<<cbSound->currentText();
-    list<<sList1<<sList2<<sList3<<sListSound;
+    list<<sList1<<sList2<<sList3<<sListSound<<sStream;
     return list;
 }
 
 void VideoReplaySettings::showEvent(QShowEvent *)
 {
+
+    qDebug()<<"sVkCamera = "<<sVkCamera;
     findWebCameras();
 }
 
@@ -148,19 +204,11 @@ void VideoReplaySettings::findWebCameras()
 
 void VideoReplaySettings::hideEvent(QHideEvent *)
 {
-    // QStringList sList1;
-    // QStringList sList2;
-    // QStringList sList3;
-
-    // sList1<<sWebCam1<<sRes1<<sFps1;
-    // sList2<<sWebCam2<<sRes2<<sFps2;
-    // sList3<<sWebCam3<<sRes3<<sFps3;
-
-    // QList<QStringList> list;
-    // QStringList sListSound;
-    // sListSound<<cbSound->currentData(Qt::UserRole).toString();
-    // list<<sList1<<sList2<<sList3<<sListSound;
-    // emit sigWebCameras(list);
+    qDebug()<<"hide";
+    settings->beginGroup("stream");
+    settings->setValue("stream_url", sUrl1);
+    settings->setValue("stream_key", sUrl2);
+    settings->endGroup();
 }
 
 void VideoReplaySettings::cameraSelection(int obj, int index)
@@ -331,6 +379,7 @@ void VideoReplaySettings::SetComboBoxItemEnabled(QComboBox * comboBox, int index
 
 QList<WebParameters> VideoReplaySettings::parseDshowOptionsLine(QString &line) {
     QList<WebParameters> param;
+    qDebug()<<line;
     static QRegularExpression re(R"(mjpeg.+max\s+s=(\d+x\d+)\s+fps=(\d+))");
     QRegularExpressionMatchIterator iterator = re.globalMatch(line);
     if(!re.isValid())

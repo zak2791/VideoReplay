@@ -27,11 +27,20 @@ private:
     Camera* camera2;
     Camera* camera3;
 
+    // AVCodecContext* ctx_audio;
+    // AVCodecContext* ctx_video1;
+    // AVCodecContext* ctx_video2;
+    // AVCodecContext* ctx_video3;
 
+    QStringList listCam1;
+    QStringList listCam2;
+    QStringList listCam3;
 
     RecordWorker rWorker;
 
     bool isRecording = false;
+
+    QList<AVCodecContext*> getEncoders(void);
 
     void resizeEvent(QResizeEvent *event) override;
 

@@ -11,6 +11,7 @@ RecordWorker::RecordWorker(/*QMap<int, QList<int>> cams, QList<packet *> p,*/ QO
 
     // params = cams;
     // firstPackets = p;
+
 }
 
 RecordWorker::~RecordWorker(){
@@ -23,22 +24,47 @@ RecordWorker::~RecordWorker(){
 
 
 void RecordWorker::start(QString out, QList<AVCodecContext*> list_context){
-    qDebug()<<out<<encoder_context;
-    encoder_context = list_context.at(0);
-    a_context = list_context.at(1);
+    qDebug()<<out<<list_context;
+    AVCodecContext* a_context = list_context.at(0);
+    AVCodecContext* v1_context = list_context.at(1);
+    AVCodecContext* v2_context = list_context.at(2);
+    AVCodecContext* v3_context = list_context.at(3);
+
+    // int num_video_tracks = 0;
+    // if(v1_context != NULL) num_video_tracks++;
+    // if(v2_context != NULL) num_video_tracks++;
+    // if(v3_context != NULL) num_video_tracks++;
+
     const char* outfn = out.toStdString().c_str();
 
     outputContext = NULL;
     if (avformat_alloc_output_context2(&outputContext, NULL, NULL, outfn) < 0)
         return;
-    vStream = avformat_new_stream(outputContext, NULL);
-    avcodec_parameters_from_context(vStream->codecpar, encoder_context);
-    vStream->time_base = encoder_context->time_base;
-    vStream->avg_frame_rate = encoder_context->framerate;
 
-    aStream = avformat_new_stream(outputContext, NULL);
-    avcodec_parameters_from_context(aStream->codecpar, this->a_context);
+    AVStream* aStream = avformat_new_stream(outputContext, NULL);
+    avcodec_parameters_from_context(aStream->codecpar, a_context);
     aStream->time_base = a_context->time_base;
+
+    if(v1_context != NULL){
+        AVStream* stream = avformat_new_stream(outputContext, NULL);
+        avcodec_parameters_from_context(stream->codecpar, v1_context);
+        stream->time_base = v1_context->time_base;
+        stream->avg_frame_rate = v1_context->framerate;
+    }
+
+    if(v2_context != NULL){
+        AVStream* stream = avformat_new_stream(outputContext, NULL);
+        avcodec_parameters_from_context(stream->codecpar, v2_context);
+        stream->time_base = v2_context->time_base;
+        stream->avg_frame_rate = v2_context->framerate;
+    }
+
+    if(v3_context != NULL){
+        AVStream* stream = avformat_new_stream(outputContext, NULL);
+        avcodec_parameters_from_context(stream->codecpar, v3_context);
+        stream->time_base = v3_context->time_base;
+        stream->avg_frame_rate = v3_context->framerate;
+    }
 
     if (!(outputContext->oformat->flags & AVFMT_NOFILE))
         if (avio_open(&outputContext->pb, outfn, AVIO_FLAG_WRITE) < 0) {
@@ -48,6 +74,7 @@ void RecordWorker::start(QString out, QList<AVCodecContext*> list_context){
     av_dump_format(outputContext, -1, outfn, 1);
     if (avformat_write_header(outputContext, NULL) < 0) {
         fprintf(stderr, "header\n");
+        avformat_free_context(outputContext);
         return;
     }
     isRecord = true;
@@ -117,30 +144,38 @@ void RecordWorker::packetHandler(AVPacket *p){
 
     //AVPacket* pkt = av_packet_alloc();
     //pkt = p;
-    //qDebug()<<"handler"<<p->size<<p->pts<<p->stream_index<<p;
+    qDebug()<<"handler"<<p->stream_index;
 
 
     if(isRecord){
             if(p->stream_index == 0){
-                p->pts = p->pts - start_v_pts;
+                p->pts = p->pts - start_a_pts;
                 p->dts = p->pts;
                 //av_packet_rescale_ts(p, encoder_context->time_base, vStream->time_base);
             }
-            else{
-                p->pts = p->pts - start_a_pts;
+            else if(p->stream_index == 1){
+                p->pts = p->pts - start_v1_pts;
                 p->dts = p->pts;
-                //av_packet_rescale_ts(p, a_context->time_base, aStream->time_base);
             }
-
-        qDebug()<<"handler"<<p->size<<p->pts<<p->stream_index;
-        //av_packet_rescale_ts(p, encoder_context->time_base, vStream->time_base);
+            else if(p->stream_index == 2){
+                p->pts = p->pts - start_v2_pts;
+                p->dts = p->pts;
+            }
+            else{
+                p->pts = p->pts - start_v3_pts;
+                p->dts = p->pts;
+            }
         av_interleaved_write_frame(outputContext, p);
     }
     else{
         if(p->stream_index == 0)
-            start_v_pts = p->pts;
-        else
             start_a_pts = p->pts;
+        else if(p->stream_index == 1)
+            start_v1_pts = p->pts;
+        else if(p->stream_index == 2)
+            start_v2_pts = p->pts;
+        else
+            start_v3_pts = p->pts;
     }
     av_packet_free(&p);
         // // pPacket->dts = pPacket->pts;

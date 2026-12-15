@@ -152,6 +152,9 @@
    <property name="title">
     <string>Камера трансляции</string>
    </property>
+   <property name="checkable">
+    <bool>false</bool>
+   </property>
    <layout class="QHBoxLayout" name="horizontalLayout_2">
     <item>
      <layout class="QHBoxLayout" name="horizontalLayout">

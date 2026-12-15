@@ -17,6 +17,7 @@ public:
     Camera(QWidget *parent = nullptr);
     ~Camera();
     void setUrl(QString s){urlStream = s;}
+    void setNumberVTrack(int num){vtrack_number = num;}
 
 public slots:
     void drawFrame(QImage);
@@ -35,6 +36,7 @@ private:
     QString urlStream;
     AVCodecContext* v_context;
     AVCodecContext* a_context;
+    int vtrack_number;
 
 private slots:
 

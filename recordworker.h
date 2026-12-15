@@ -40,13 +40,20 @@ public slots:
     void packetHandler(AVPacket*);
 
 private:
-    AVStream* vStream;
+    QList<AVStream*> vStreams;
+    //AVStream* v2Stream;
+    //AVStream* v3Stream;
     AVStream* aStream;
     AVFormatContext* outputContext;
-    AVCodecContext* encoder_context;
-    AVCodecContext* a_context;
+    // AVCodecContext* v1_context;
+    // AVCodecContext* v2_context;
+    // AVCodecContext* v3_context;
+    // AVCodecContext* a_context;
+
     int start_a_pts;
-    int start_v_pts;
+    int start_v1_pts;
+    int start_v2_pts;
+    int start_v3_pts;
 
     int addNewVideoStream(AVFormatContext *context, int);//QList<int>, int);
     int addNewAudioStream(AVFormatContext *context);

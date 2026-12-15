@@ -255,7 +255,7 @@ char *Filter::_av_err2str(int errnum)
 
 int Filter::encode_frame(AVFrame *frame)
 {
-    qDebug()<<"fw0 = "<<frame->width;
+    //qDebug()<<"fw0 = "<<frame->width;
     //FilteringContext *filter = filter_ctx;
     int ret = 0;
     /* push the decoded frame into the filtergraph */
@@ -284,7 +284,7 @@ int Filter::encode_frame(AVFrame *frame)
         filtered_frame->time_base = av_buffersink_get_time_base(buffersink_ctx);
         filtered_frame->pict_type = AV_PICTURE_TYPE_NONE;
     }
-    qDebug()<<"fw1 = "<<frame->width;
+    //qDebug()<<"fw1 = "<<frame->width;
     return ret;
 }
 

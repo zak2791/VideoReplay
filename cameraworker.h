@@ -35,7 +35,7 @@ class CameraWorker  : public QObject
 {
     Q_OBJECT
 public:
-    CameraWorker(QStringList, QString);
+    CameraWorker(QStringList, QString, int);
 
 public slots:
     void start(void);
@@ -61,6 +61,15 @@ private:
     Filter filter;
     Filter filter_stream;
     AVPacket* copy_packet;
+
+    SwrContext* swr = NULL;
+    SwsContext* sws = NULL;
+
+    bool isRegistered;
+
+    int camera_number;
+
+
     int send_frame(AVCodecContext*,
                    AVFrame* f,
                    AVFormatContext*,

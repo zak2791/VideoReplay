@@ -46,7 +46,10 @@ private:
     QString sFps1 = "";     //fps
     QString sFps2 = "";
     QString sFps3 = "";
-    //QStringList sSound = {};
+    QString sUrl;
+    QString sUrl1;
+    QString sUrl2;
+    QString sVkCamera;
 
     void hideEvent(QHideEvent*) override;
     void findDevices(void);
